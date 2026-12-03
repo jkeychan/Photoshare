@@ -26,12 +26,11 @@ export async function listChildren(bucket: R2Bucket, prefix: string): Promise<Ch
 }
 
 function contentRange(range: R2Range, size: number): { start: number; end: number } {
-	if ("suffix" in range && range.suffix !== undefined) {
-		return { start: size - range.suffix, end: size - 1 };
-	}
-	const start = range.offset ?? 0;
-	const end = range.length !== undefined ? start + range.length - 1 : size - 1;
-	return { start, end };
+	// R2's runtime range object carries all three fields, some undefined; the union type hides that.
+	const { offset, length, suffix } = range as { offset?: number; length?: number; suffix?: number };
+	if (suffix !== undefined) return { start: size - suffix, end: size - 1 };
+	const start = offset ?? 0;
+	return { start, end: length !== undefined ? start + length - 1 : size - 1 };
 }
 
 function baseHeaders(obj: R2Object, opts: ObjectResponseOptions): Headers {
