@@ -30,7 +30,14 @@ function contentRange(range: R2Range, size: number): { start: number; end: numbe
 	const { offset, length, suffix } = range as { offset?: number; length?: number; suffix?: number };
 	if (suffix !== undefined) return { start: size - suffix, end: size - 1 };
 	const start = offset ?? 0;
-	return { start, end: length !== undefined ? start + length - 1 : size - 1 };
+	return { start, end: Math.min(length !== undefined ? start + length - 1 : size - 1, size - 1) };
+}
+
+/** True for a single satisfiable byte range, e.g. "bytes=0-", "bytes=10-19", "bytes=-5". */
+function isSatisfiableRange(header: string | null, size: number): boolean {
+	const m = header?.match(/^bytes=(\d*)-(\d*)$/);
+	if (!m || (m[1] === "" && m[2] === "")) return false;
+	return m[1] === "" ? Number(m[2]) > 0 : Number(m[1]) < size;
 }
 
 function baseHeaders(obj: R2Object, opts: ObjectResponseOptions): Headers {
@@ -74,8 +81,9 @@ export async function objectResponse(
 	const { start, end } = obj.range
 		? contentRange(obj.range, obj.size)
 		: { start: 0, end: obj.size - 1 };
-	// R2 answers a malformed or unsatisfiable Range with the whole object; that is a plain 200.
-	if (start > 0 || end < obj.size - 1) {
+	// Safari expects 206 for every byte-range request, including whole-file ones. R2 answers a
+	// malformed or unsatisfiable Range with the whole object, which goes out as a plain 200.
+	if (isSatisfiableRange(request.headers.get("Range"), obj.size)) {
 		headers.set("Content-Range", `bytes ${start}-${end}/${obj.size}`);
 		headers.set("Content-Length", String(end - start + 1));
 		return new Response(obj.body, { status: 206, headers });

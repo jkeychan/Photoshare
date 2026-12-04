@@ -75,6 +75,17 @@ describe("objectResponse", () => {
 		expect(body[0]).toBe(first);
 	});
 
+	it.each(["bytes=0-", "bytes=0-99", "bytes=0-500"])(
+		"answers a whole-file Range %s with 206, as Safari requires",
+		async (range) => {
+			const res = (await objectResponse(env.MEDIA, "bytes/clip.mp4", get({ Range: range }), {}))!;
+			expect(res.status).toBe(206);
+			expect(res.headers.get("Content-Range")).toBe("bytes 0-99/100");
+			expect(res.headers.get("Content-Length")).toBe("100");
+			expect((await res.arrayBuffer()).byteLength).toBe(100);
+		},
+	);
+
 	it.each(["bytes=abc", "bytes=500-600"])(
 		"ignores an unusable Range %s and serves the whole object",
 		async (range) => {
