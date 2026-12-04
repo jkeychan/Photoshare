@@ -46,6 +46,10 @@ async function login(request: Request): Promise<Response> {
 	if (request.headers.get("Origin") !== new URL(request.url).origin) {
 		return html(errorPage("Bad request."), 403);
 	}
+	const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+	if (!(await env.LOGIN_LIMITER.limit({ key: ip })).success) {
+		return html(loginPage("Too many login attempts. Try again in a minute."), 429);
+	}
 	const password = (await request.formData()).get("password");
 	if (typeof password === "string" && (await verifyPassword(password, env.PASSWORD_HASH))) {
 		return redirect("/", { "Set-Cookie": await createSessionCookie(env.SESSION_KEY, now()) });

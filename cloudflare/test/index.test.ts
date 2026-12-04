@@ -58,6 +58,24 @@ describe("login", () => {
 		expect(res.headers.get("Set-Cookie")).toMatch(/^ps_session=/);
 	});
 
+	it("rate-limits login attempts per client IP, like nginx's 5 per minute", async () => {
+		const attempt = (ip: string) =>
+			fetchPage("/", {
+				method: "POST",
+				headers: {
+					Origin: ORIGIN,
+					"Content-Type": "application/x-www-form-urlencoded",
+					"CF-Connecting-IP": ip,
+				},
+				body: new URLSearchParams({ password: "nope" }).toString(),
+			});
+		for (let i = 0; i < 5; i++) expect((await attempt("203.0.113.9")).status).toBe(401);
+		const blocked = await attempt("203.0.113.9");
+		expect(blocked.status).toBe(429);
+		expect(await blocked.text()).toContain("Too many login attempts");
+		expect((await attempt("198.51.100.7")).status).toBe(401);
+	});
+
 	it("logs out by expiring the cookie", async () => {
 		const res = await withCookie("/logout");
 		expect(res.status).toBe(302);

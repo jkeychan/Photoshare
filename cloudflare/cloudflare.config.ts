@@ -14,6 +14,7 @@ export default defineConfig({
 			MEDIA: bindings.r2({ name: "photoshare-media" }),
 			PASSWORD_HASH: bindings.secret(),
 			SESSION_KEY: bindings.secret(),
+			LOGIN_LIMITER: bindings.rateLimit({ namespace: "1001", simple: { limit: 5, period: 60 } }),
 		},
 	},
 });
