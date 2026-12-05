@@ -4,11 +4,11 @@ The site lists whatever is in the R2 bucket `photoshare-media`. There is no uplo
 deploy: copy files into the bucket and they appear on the next page load. Run everything below
 on the Mac from the repo root.
 
-| R2 prefix                  | Shows up as                                  |
-| -------------------------- | -------------------------------------------- |
-| `media/<Album>/...`        | An album on the home page; sub-folders nest  |
-| `thumbnails/<Album>/...`   | Grid thumbnails for the images in that album |
-| `downloads/<file>`         | A file on the Downloads page                 |
+| R2 prefix                | Shows up as                                  |
+| ------------------------ | -------------------------------------------- |
+| `media/<Album>/...`      | An album on the home page; sub-folders nest  |
+| `thumbnails/<Album>/...` | Grid thumbnails for the images in that album |
+| `downloads/<file>`       | A file on the Downloads page                 |
 
 Album and folder names show exactly as written, e.g. `2027 - Annie/Day-1`. Avoid names that are
 only digits, since a trailing number in a URL is read as a page number.
