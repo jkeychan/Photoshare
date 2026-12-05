@@ -8,7 +8,7 @@ export default defineConfig({
 		compatibilityDate: "2026-11-27",
 		entrypoint,
 		domains: ["aa.photoshare.me"],
-		workersDev: true,
+		workersDev: false,
 		previewUrls: false,
 		observability: { enabled: true },
 		env: {
