@@ -1,11 +1,10 @@
 """Pre-generate every image thumbnail for upload to R2.
 
 Mirrors the Flask app's lazy layout: <thumb_root>/<album path>/<stem>.jpg.
-On the VM, copy this file into the webapp container's /app (next to
-thumbnailer.py) and run:
+From the repo root (see docs/adding-media.md):
 
-    python /app/generate_thumbnails.py /mnt/web/photoshare/static/media \
-        /mnt/web/photoshare/static/thumbnails
+    PYTHONPATH=. uv run --no-project --with pillow python \
+        scripts/generate_thumbnails.py <media_root> <thumb_root>
 """
 
 import logging
