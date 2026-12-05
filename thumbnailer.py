@@ -5,7 +5,7 @@ No Flask dependency — safe to import in tests and management scripts.
 
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 _DEFAULT_SIZE = (400, 400)
 
@@ -22,6 +22,7 @@ def generate_thumbnail(
     Output is always JPEG regardless of source format.
     """
     dest.parent.mkdir(parents=True, exist_ok=True)
-    with Image.open(src) as img:
+    with Image.open(src) as opened:
+        img = ImageOps.exif_transpose(opened)
         img.thumbnail(size, Image.LANCZOS)
         img.convert("RGB").save(dest, "JPEG", quality=85, optimize=True)

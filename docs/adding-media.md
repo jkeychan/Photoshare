@@ -1,69 +1,49 @@
-# Adding albums and files
+# Adding an album
 
-The site lists whatever is in the R2 bucket `photoshare-media`. There is no upload page and no
-deploy: copy files into the bucket and they appear on the next page load. Run everything below
-on the Mac from the repo root.
-
-| R2 prefix                | Shows up as                                  |
-| ------------------------ | -------------------------------------------- |
-| `media/<Album>/...`      | An album on the home page; sub-folders nest  |
-| `thumbnails/<Album>/...` | Grid thumbnails for the images in that album |
-| `downloads/<file>`       | A file on the Downloads page                 |
-
-Album and folder names show exactly as written, e.g. `2027 - Annie/Day-1`. Avoid names that are
-only digits, since a trailing number in a URL is read as a page number.
-
-## Formats
-
-- Images: `.jpg`, `.jpeg`, `.png` (any case).
-- Video: H.264 `.mp4` with faststart, so it plays and seeks in every browser. iPhone `.MOV` files
-  are HEVC and only play in Safari; convert them and keep the `.MOV` locally:
-
-  ```bash
-  ffmpeg -i in.MOV -c:v libx264 -crf 20 -preset slow -c:a aac -movflags +faststart out.mp4
-  ```
-
-  An `.mp4` that is already H.264 only needs `-c copy -movflags +faststart`.
-
-## Add an album
-
-The local backup mirrors the bucket, so build the album there first:
-`~/Documents/Performance_and_Festival_Archives/_photoshare-site-backup`.
+From the repo root on the Mac:
 
 ```bash
-B=~/Documents/Performance_and_Festival_Archives/_photoshare-site-backup
-ALBUM="2027 - Annie"
-
-# 1. Put the files in place.
-mkdir -p "$B/media/$ALBUM"
-cp -R /path/to/photos/* "$B/media/$ALBUM/"
-
-# 2. Make thumbnails (skips ones that already exist).
-PYTHONPATH=. uv run --no-project --with pillow python scripts/generate_thumbnails.py \
-    "$B/media" "$B/thumbnails"
-
-# 3. Upload the album and its thumbnails.
-rclone copy "$B/media/$ALBUM" "r2:photoshare-media/media/$ALBUM" --transfers 16 -P
-rclone copy "$B/thumbnails/$ALBUM" "r2:photoshare-media/thumbnails/$ALBUM" --transfers 16 -P
+uv run scripts/publish.py ~/Desktop/annie-photos "2027 - Annie"
 ```
 
-Use `rclone copy`, never `rclone sync`: sync deletes anything in R2 that is not in the source.
+That's it. The folder can hold iPhone `.MOV` videos and `.HEIC`/`.JPG`/`.PNG` photos, and
+sub-folders become sub-albums (`Day-1/`, `Video/`). To add to a sub-album directly, use
+`"2027 - Annie/Day-2"`. Add `--dry-run` first to see what it will do.
 
-## Add a download
+The script:
+
+- converts HEIC to JPG and MOV (HEVC/HDR) to H.264 MP4 that plays and seeks in every browser,
+  using the Mac's video hardware (about 5x faster than real time for 4K);
+- makes thumbnails;
+- saves the result into the local site backup,
+  `~/Documents/Performance_and_Festival_Archives/_photoshare-site-backup`;
+- uploads to R2 and checks the upload. It never replaces or deletes anything already on the
+  site, so if it's interrupted just run the same command again.
+
+Your original files are not changed. The album appears on the site as soon as the script prints
+its link.
+
+It needs `ffmpeg` and `rclone` (Homebrew), and rclone's `r2` remote.
+
+## Other jobs
 
 ```bash
+# Put a file on the Downloads page
 rclone copy program.pdf r2:photoshare-media/downloads/
+
+# Remove an album from the site
+rclone purge "r2:photoshare-media/media/2027 - Annie"
+rclone purge "r2:photoshare-media/thumbnails/2027 - Annie"
 ```
 
-## Remove something
+Never use `rclone sync` against R2: it deletes anything that isn't in the source folder.
+
+## If uploads fail with an auth error
+
+The `r2` remote in `~/.config/rclone/rclone.conf` holds an R2 access key. If that key was
+revoked, create a new R2 API token (Object Read & Write on `photoshare-media`) in the Cloudflare
+dashboard, then run:
 
 ```bash
-rclone purge "r2:photoshare-media/media/$ALBUM"
-rclone purge "r2:photoshare-media/thumbnails/$ALBUM"
+rclone config update r2 access_key_id <id> secret_access_key <secret>
 ```
-
-## Credentials
-
-`rclone` uses the `r2` remote in `~/.config/rclone/rclone.conf`, which holds an R2 access key. If
-that key is revoked, create a new R2 API token (Object Read & Write on `photoshare-media`) in the
-Cloudflare dashboard and run `rclone config update r2 access_key_id <id> secret_access_key <secret>`.

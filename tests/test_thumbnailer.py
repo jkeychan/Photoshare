@@ -51,3 +51,15 @@ def test_aspect_ratio_preserved(tmp_path):
         w, h = img.size
         assert w == 400
         assert h == 100  # 1600:400 = 4:1, scaled to 400×100
+
+
+def test_exif_rotation_applied(tmp_path):
+    src = tmp_path / "portrait.jpg"
+    img = Image.new("RGB", (600, 400))
+    exif = img.getexif()
+    exif[0x0112] = 6
+    img.save(src, "JPEG", exif=exif)
+    dest = tmp_path / "thumb.jpg"
+    generate_thumbnail(src, dest)
+    with Image.open(dest) as thumb:
+        assert thumb.size[1] > thumb.size[0]
