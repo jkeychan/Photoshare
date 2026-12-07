@@ -52,7 +52,7 @@ photoshare/
 │   ├── media/              # Symlink/mount — not committed
 │   └── thumbnails/         # Generated cache — not committed
 ├── templates/              # Jinja2 HTML templates
-└── tests/                  # pytest suite (11 tests)
+└── tests/                  # pytest suite (15 tests)
 ```
 
 ## Setup
@@ -159,7 +159,7 @@ pip install pytest pillow
 pytest tests/ -v
 ```
 
-11 tests cover the thumbnail module (unit) and thumbnail route (integration), including RGBA→JPEG conversion, path traversal blocking, cache behaviour, and login enforcement.
+15 tests cover the thumbnail module (unit) and thumbnail route (integration), including RGBA→JPEG conversion, path traversal blocking, cache behaviour, and login enforcement.
 
 ## Environment Variables
 
