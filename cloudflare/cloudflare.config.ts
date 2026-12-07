@@ -1,13 +1,21 @@
 import { bindings, defineConfig } from "cf/config";
 import * as entrypoint from "./src/index.ts" with { type: "cf-worker" };
 
+// Kept out of the public repo: set in the shell or as GitHub Actions secrets.
+const domain = process.env.PHOTOSHARE_DOMAIN;
+if (!domain && process.argv.includes("deploy") && !process.argv.includes("--dry-run")) {
+	throw new Error(
+		"PHOTOSHARE_DOMAIN must be set to deploy, or the Worker would lose its custom domain",
+	);
+}
+
 export default defineConfig({
-	accountId: "35199ff581484e47518b4db5918bd22e",
+	accountId: process.env.CLOUDFLARE_ACCOUNT_ID,
 	worker: {
 		name: "photoshare",
 		compatibilityDate: "2026-11-27",
 		entrypoint,
-		domains: ["aa.photoshare.me"],
+		domains: domain ? [domain] : [],
 		workersDev: false,
 		previewUrls: false,
 		observability: { enabled: true },

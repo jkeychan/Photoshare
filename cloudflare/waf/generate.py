@@ -1,9 +1,12 @@
-"""Generate the photoshare.me WAF custom-rule expressions (ported from nginx/*.rules).
+"""Generate Cloudflare WAF custom-rule expressions for the Worker (ported from nginx/*.rules).
 
 Free plan limits: 5 custom rules, 4096 characters per expression, no regex.
-Run `python3 generate.py`, then paste each *.txt into Security rules > Custom rules > Edit expression.
+Run `python3 generate.py <site hostname>`, then paste each generated *.txt into
+Security rules > Custom rules > Edit expression. The *.txt files are gitignored
+because the path rule names the site.
 """
 
+import sys
 from pathlib import Path
 
 MAX_EXPRESSION = 4096
@@ -152,7 +155,7 @@ GENERIC_ALLOW = [
     "whatsapp",
 ]
 
-# Every path the Worker serves; anything else on aa.photoshare.me is blocked.
+# Every path the Worker serves; anything else on the site's hostname is blocked.
 ALLOWED_EXACT = ["/", "/logout", "/downloads/"]
 ALLOWED_PREFIXES = [
     "/directory/",
@@ -208,7 +211,7 @@ def any_contains(field: str, terms: list[str]) -> str:
     return " or ".join(f'{field} contains "{t}"' for t in terms)
 
 
-def build() -> dict[str, str]:
+def build(host: str) -> dict[str, str]:
     allowed = " or ".join(
         [f'{PATH} eq "{p}"' for p in ALLOWED_EXACT]
         + [f'starts_with({PATH}, "{p}")' for p in ALLOWED_PREFIXES]
@@ -223,7 +226,7 @@ def build() -> dict[str, str]:
             f"and not cf.client.bot and not ({any_contains(UA, GENERIC_ALLOW)}))"
         ),
         "3-paths": (
-            f'http.host eq "aa.photoshare.me" and (not ({allowed}) '
+            f'http.host eq "{host}" and (not ({allowed}) '
             f'or ends_with({LPATH}, ".php") or {any_contains(LPATH, BAD_PATH_TOKENS)} '
             f"or {any_contains('lower(http.request.uri)', URI_MARKERS)} "
             f'or len(http.request.headers["x-artx-key"]) > 0 '
@@ -233,8 +236,10 @@ def build() -> dict[str, str]:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit("usage: generate.py <site hostname>")
     out = Path(__file__).parent
-    for name, expr in build().items():
+    for name, expr in build(sys.argv[1]).items():
         assert len(expr) < MAX_EXPRESSION, f"{name} is {len(expr)} chars"
         (out / f"{name}.txt").write_text(expr)
         print(f"{name}: {len(expr)} chars")

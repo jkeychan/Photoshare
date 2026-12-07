@@ -15,6 +15,7 @@ Needs ffmpeg and rclone (with the `r2` remote) on the Mac.
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -34,7 +35,11 @@ DEFAULT_BACKUP = Path(
     "~/Documents/Performance_and_Festival_Archives/_photoshare-site-backup"
 ).expanduser()
 DEFAULT_REMOTE = "r2:photoshare-media"
-SITE = "https://aa.photoshare.me"
+SITE = (
+    f"https://{os.environ['PHOTOSHARE_DOMAIN']}"
+    if "PHOTOSHARE_DOMAIN" in os.environ
+    else ""
+)
 
 KEEP = {".jpg", ".jpeg", ".png"}
 HEIC = {".heic", ".heif"}

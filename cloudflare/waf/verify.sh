@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
+# Usage: verify.sh <site hostname>
 # Expect: scanners/paths -> 403; browsers + preview bots on allowed paths -> 200 (login page) or 302.
-H=https://aa.photoshare.me
+H=https://${1:?usage: verify.sh <site hostname>}
 CHROME='Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
 t() { printf '%-4s %-55s %s\n' "$(curl -s -o /dev/null -w '%{http_code}' -A "$2" "$H$3")" "$1" "$3"; }
 echo "== UAs on / (expect 403)"

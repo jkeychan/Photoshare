@@ -8,3 +8,6 @@ dist/
 !.env.example
 *.log
 .DS_Store
+
+# Generated WAF expressions name the site; regenerate with waf/generate.py <host>
+waf/*.txt
