@@ -27,7 +27,7 @@ from PIL import Image, ImageOps
 from pillow_heif import register_heif_opener
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from thumbnailer import generate_thumbnail
+from thumbnailer import IMAGE_SUFFIXES, generate_thumbnail
 
 register_heif_opener()
 
@@ -41,7 +41,6 @@ SITE = (
     else ""
 )
 
-KEEP = {".jpg", ".jpeg", ".png"}
 HEIC = {".heic", ".heif"}
 VIDEO = {".mov", ".mp4", ".m4v"}
 HDR_TRANSFERS = {"arib-std-b67", "smpte2084"}
@@ -86,7 +85,7 @@ def plan(source: Path) -> tuple[list[Item], list[Path]]:
             continue
         rel = src.relative_to(source)
         ext = src.suffix.lower()
-        if ext in KEEP:
+        if ext in IMAGE_SUFFIXES:
             items.append(Item(src, rel, "image"))
         elif ext in HEIC:
             items.append(Item(src, rel.with_suffix(".jpg"), "heic"))

@@ -1,5 +1,5 @@
 import { env } from "cloudflare:workers";
-import { createSessionCookie, isValidSession, SESSION_COOKIE, verifyPassword } from "./auth.ts";
+import { clearSessionCookie, createSessionCookie, isValidSession, verifyPassword } from "./auth.ts";
 import { directoryPage, downloadsPage, errorPage, indexPage, loginPage } from "./html.ts";
 import {
 	downloadKey,
@@ -36,7 +36,7 @@ function redirect(location: string, headers: Record<string, string> = {}): Respo
 }
 
 const notFound = (): Response => html(errorPage("Page not found."), 404);
-const badRequest = (): Response => html(errorPage("Bad request."), 400);
+const badRequest = (status = 400): Response => html(errorPage("Bad request."), status);
 
 function now(): number {
 	return Math.floor(Date.now() / 1000);
@@ -44,7 +44,7 @@ function now(): number {
 
 async function login(request: Request): Promise<Response> {
 	if (request.headers.get("Origin") !== new URL(request.url).origin) {
-		return html(errorPage("Bad request."), 403);
+		return badRequest(403);
 	}
 	const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
 	if (!(await env.LOGIN_LIMITER.limit({ key: ip })).success) {
@@ -57,9 +57,19 @@ async function login(request: Request): Promise<Response> {
 	return html(loginPage("Login failed."), 401);
 }
 
-async function showDirectory(rest: string): Promise<Response> {
-	const segs = splitPath(rest);
-	if (!segs || segs.length === 0) return segs ? notFound() : badRequest();
+/** Split the path after *prefix* and hand non-empty, safe segments to *handler*. */
+function withSegments(
+	path: string,
+	prefix: string,
+	handler: (segs: string[]) => Promise<Response>,
+): Response | Promise<Response> {
+	const segs = splitPath(path.slice(prefix.length));
+	if (!segs) return badRequest();
+	if (segs.length === 0) return notFound();
+	return handler(segs);
+}
+
+async function showDirectory(segs: string[]): Promise<Response> {
 	// Like Flask's `/directory/<path>/<int:page>/`, a trailing numeric segment is a page number.
 	let page = 1;
 	if (segs.length > 1 && /^\d+$/.test(segs.at(-1)!)) page = Number(segs.pop());
@@ -86,37 +96,28 @@ async function serve(
 
 async function authedRoute(request: Request, path: string): Promise<Response> {
 	if (path === "/") return html(indexPage((await listChildren(env.MEDIA, "media/")).dirs));
-	if (path.startsWith("/directory/")) return showDirectory(path.slice("/directory/".length));
 	if (path === "/downloads/")
 		return html(downloadsPage((await listChildren(env.MEDIA, "downloads/")).files));
-
-	for (const [prefix, handler] of [
-		[
-			"/static/media/",
-			(segs: string[]) => {
-				const file = segs.at(-1)!;
-				return serve(request, mediaKey(segs), {
-					contentType: fileKind(file) === "video" ? videoMime(file) : undefined,
-				});
-			},
-		],
-		[
-			"/thumb/",
-			(segs: string[]) =>
-				serve(request, thumbKey(segs.slice(0, -1), segs.at(-1)!), { contentType: "image/jpeg" }),
-		],
-		[
-			"/download/",
-			(segs: string[]) =>
-				segs.length === 1
-					? serve(request, downloadKey(segs[0]!), { attachmentName: segs[0] })
-					: Promise.resolve(notFound()),
-		],
-	] as const) {
-		if (!path.startsWith(prefix)) continue;
-		const segs = splitPath(path.slice(prefix.length));
-		if (!segs) return badRequest();
-		return segs.length === 0 ? notFound() : handler(segs);
+	if (path.startsWith("/directory/")) return withSegments(path, "/directory/", showDirectory);
+	if (path.startsWith("/static/media/")) {
+		return withSegments(path, "/static/media/", (segs) => {
+			const file = segs.at(-1)!;
+			return serve(request, mediaKey(segs), {
+				contentType: fileKind(file) === "video" ? videoMime(file) : undefined,
+			});
+		});
+	}
+	if (path.startsWith("/thumb/")) {
+		return withSegments(path, "/thumb/", (segs) =>
+			serve(request, thumbKey(segs.slice(0, -1), segs.at(-1)!), { contentType: "image/jpeg" }),
+		);
+	}
+	if (path.startsWith("/download/")) {
+		return withSegments(path, "/download/", async (segs) =>
+			segs.length === 1
+				? serve(request, downloadKey(segs[0]!), { attachmentName: segs[0] })
+				: notFound(),
+		);
 	}
 	return notFound();
 }
@@ -125,9 +126,7 @@ async function route(request: Request): Promise<Response> {
 	const path = new URL(request.url).pathname;
 	if (path === "/" && request.method === "POST") return login(request);
 	if (path === "/logout") {
-		return redirect("/", {
-			"Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
-		});
+		return redirect("/", { "Set-Cookie": clearSessionCookie });
 	}
 	const authed = await isValidSession(request.headers.get("Cookie"), env.SESSION_KEY, now());
 	if (!authed) return path === "/" ? html(loginPage()) : redirect("/");

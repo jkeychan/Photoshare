@@ -8,6 +8,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 _DEFAULT_SIZE = (400, 400)
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
 
 
 def generate_thumbnail(

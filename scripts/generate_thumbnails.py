@@ -11,9 +11,7 @@ import logging
 import sys
 from pathlib import Path
 
-from thumbnailer import generate_thumbnail
-
-IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
+from thumbnailer import IMAGE_SUFFIXES, generate_thumbnail
 
 log = logging.getLogger(__name__)
 

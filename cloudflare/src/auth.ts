@@ -1,5 +1,6 @@
 export const SESSION_COOKIE = "ps_session";
 export const SESSION_TTL_SECONDS = 86400;
+const COOKIE_ATTRIBUTES = "Path=/; HttpOnly; Secure; SameSite=Lax";
 
 const SCHEME = "pbkdf2_sha256";
 const DEFAULT_ITERATIONS = 100000;
@@ -61,22 +62,33 @@ export async function verifyPassword(password: string, stored: string): Promise<
 	}
 }
 
+// The session secret is fixed for an isolate's lifetime, so import it once rather than per request.
+let cachedHmacKey: { key: string; cryptoKey: Promise<CryptoKey> } | undefined;
+
 function hmacKey(key: string): Promise<CryptoKey> {
-	return crypto.subtle.importKey(
-		"raw",
-		encoder.encode(key),
-		{ name: "HMAC", hash: "SHA-256" },
-		false,
-		["sign", "verify"],
-	);
+	if (cachedHmacKey?.key !== key) {
+		cachedHmacKey = {
+			key,
+			cryptoKey: crypto.subtle.importKey(
+				"raw",
+				encoder.encode(key),
+				{ name: "HMAC", hash: "SHA-256" },
+				false,
+				["sign", "verify"],
+			),
+		};
+	}
+	return cachedHmacKey.cryptoKey;
 }
 
 export async function createSessionCookie(key: string, nowSeconds: number): Promise<string> {
 	const exp = String(nowSeconds + SESSION_TTL_SECONDS);
 	const sig = await crypto.subtle.sign("HMAC", await hmacKey(key), encoder.encode(exp));
 	const value = `${exp}.${toBase64Url(new Uint8Array(sig))}`;
-	return `${SESSION_COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}`;
+	return `${SESSION_COOKIE}=${value}; ${COOKIE_ATTRIBUTES}; Max-Age=${SESSION_TTL_SECONDS}`;
 }
+
+export const clearSessionCookie = `${SESSION_COOKIE}=; ${COOKIE_ATTRIBUTES}; Max-Age=0`;
 
 export async function isValidSession(
 	cookieHeader: string | null,

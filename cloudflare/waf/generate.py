@@ -71,7 +71,10 @@ TOOLS = [
     "anyconnect",
     "sslvpn-client",
     "what-vpn",
-] + ["fuzz faster u fool", "hello, world", "hello world"]
+    "fuzz faster u fool",
+    "hello, world",
+    "hello world",
+]
 
 # Recon services, AI crawlers and agentic attack frameworks (ARTEX and relatives).
 # Blocked even when Cloudflare verifies the bot.
